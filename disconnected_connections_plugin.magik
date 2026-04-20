@@ -1,0 +1,185 @@
+#% text_encoding = iso8859_1
+# ************************************************************ 
+#							       
+# (c) 2005-2012 General Electric Company. All Rights Reserved. 
+#							       
+# ************************************************************ 
+_package sw
+$
+_pragma(classify_level=debug, topic={application_development_exeamples})
+       ## 
+       def_slotted_exemplar(:disconnected_connections_plugin,
+       {
+		
+       },
+       :plugin
+       )
+$
+
+_pragma(classify_level=debug, topic={application_development_exeamples}, usage={internal})
+_method disconnected_connections_plugin.init_actions()
+	## 
+	##
+	_self.add_action(sw_action.new(  :disconnected_node_connections,
+					 :engine,_self,
+					 :caption, "Disconnected_connections",
+					 :image, {:activate,:ui_resources},
+					 :toolbar_control, :button_item,
+					 :action_message, :dis_con|()|) )
+	
+_endmethod
+$
+disconnected_connections_plugin.def_property( :x_offset,
+			       :type, :integer, :default_value, 100,
+			       :description, "X offset used for dialog activation" )
+$
+
+disconnected_connections_plugin.def_property( :y_offset,
+			       :type, :integer, :default_value,100,
+			       :description, "Y offset used for dialog activation" )
+
+$
+_pragma(classify_level=debug, topic={application_development_exeamples}, usage={internal})
+_method disconnected_connections_plugin.validate_input?()
+	## 
+	## Validating the alternative
+	##
+	a_map << _self.application.plugin(:maps).current_map
+	a_tr << a_map.trail
+	ve << gis_program_manager.databases[:electricity]
+
+	_if( ve.alternative_path_name().write_string = ve.top_alternative_name)
+	_then
+			_self .show_message(_self.message(:rq_alternative))
+			_return _false 
+	_endif
+
+	     _if (ve.current_writer _is _unset)
+	     _then
+	 	_self .show_message(_self.message(:write_mode))
+		_return _false 
+	     _endif
+	_return _true 		
+	
+_endmethod
+$
+#
+#
+#_pragma(classify_level=debug, topic={application_development_exeamples}, usage={internal})
+#_method disconnected_connections_plugin.dis_con()
+# _try _with cond
+#	         _if _not  _self.validate_input?()
+#		_then
+#			_return
+#		 _endif
+#		 
+#		a_map << _self.application.plugin(:maps).current_map
+#		a_tr << a_map.trail
+#		ve << gis_program_manager.databases[:electricity]
+#		cab_coll << ve.collections[:cable]
+#		_if a_tr.empty?
+#		_then
+#			_self .show_message(_self.message(:tr_closed))
+#			_return 
+#		_endif
+#        	a_g << a_map.trail.as_pseudo_geometry
+#       		pr << predicate_spatial.new(:centreline, :within,a_g)
+#		sel_coll << cab_coll.select(pr)
+#		_for a_cab _over sel_coll.fast_elements()
+#		_loop
+#			node_rp << rope.new()
+#			node_rp.add(a_cab.centreline.first_node)
+#			node_rp.add(a_cab.centreline.last_node)
+#		ctr << 0
+#		_for a_node  _over node_rp.fast_elements()
+#		_loop
+#			_for con_geom _over a_node.top_level_geoms()
+#			_loop
+#				_if (con_geom <> a_cab.centreline)
+#				_then
+#					ctr +<< 1
+#				_endif
+#			_endloop
+#
+#		_endloop
+#		_if(ctr = 0)
+#		_then
+#			write(a_cab.id , " is disconnected ")
+#			_self.show_message(a_cab.id , " is disconnected ")
+#		_endif
+#	_endloop
+#_when error
+#	write(cond.report_string)
+#_endtry	
+#         
+#_endmethod
+_pragma(classify_level=debug, topic={application_development_exeamples}, usage={internal})
+_method disconnected_connections_plugin.dis_con()
+	## 
+	## 
+	         _if _not  _self.validate_input?()
+		_then
+			_return
+		 _endif
+		 
+		a_map << _self.application.plugin(:maps).current_map
+		a_tr << a_map.trail
+		ve << gis_program_manager.databases[:electricity]
+		cab_coll << ve.collections[:cable]
+		_if a_tr.empty?
+		_then
+			_self .show_message(_self.message(:tr_closed))
+			_return 
+		_endif
+        	a_g << a_map.trail.as_pseudo_geometry
+       		pr << predicate_spatial.new(:centreline, :within,a_g)
+	sel_coll << cab_coll.select(pr)
+	 
+	 fname << "Z:\Magik_Training_June_22\Temp\chandrashekar\Disconnected_Cables_information.txt"
+	 file << external_text_output_stream.new(fname)
+	 _protect
+		 #Getting each cable for sel_coll collection
+		 _for a_cab _over sel_coll.fast_elements()
+		 _loop
+			 #Counters should be made 0 for every cable
+			 ctr_f << 0
+			 ctr_l << 0
+			 a_node_first << a_cab.centreline.first_node
+			 a_node_last << a_cab.centreline.last_node
+			 #Checking first nodes of each cable
+			 _for a_geom1 _over a_node_first.top_level_geoms()
+			 _loop
+				 #check for a_geom(first node) is connected to centreline
+				 _if _not (a_geom1 = a_cab.centreline)
+				 _then
+					 ctr_f +<< 1  
+				 _endif
+			 _endloop
+			 #Checking last nodes of each cable
+			 _for a_geom2 _over a_node_last.top_level_geoms()
+			 _loop
+				 #check for a_geom(last node) is connected to centreline
+				 _if _not (a_geom2 = a_cab.centreline)
+				 _then
+					 ctr_l +<< 1
+				 _endif
+			 _endloop
+			 #condition to check if any one side(or condition) connection is missing
+			 # it should be reported 
+			 _if(ctr_f = 0 _or ctr_l = 0)
+			 _then
+				
+				 file.write(a_cab.id," is Disconnected")
+				 file.newline()
+		
+			 _endif
+
+		 _endloop
+		 _self.show_message(" Report generated succesfully ")
+	_protection
+		 file.close()
+	_endprotect
+		 
+
+_endmethod
+$
